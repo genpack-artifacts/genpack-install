@@ -21,4 +21,6 @@ Restart=always
 RestartSec=1
 
 [Install]
-WantedBy=multi-user.target
+# graphical.target で起動（GRUB の Graphical installer エントリ）。
+# Text mode エントリは multi-user.target 止まりなのでこのサービスは起動しない。
+WantedBy=graphical.target
