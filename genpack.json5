@@ -10,6 +10,7 @@
     //   非 root で試す場合は seatd 経由（seatd.service を有効化済み）:
     //     LIBSEAT_BACKEND=seatd  SLINT_BACKEND=linuxkms genpack-install-gui
     //   画面サイズが極端なら SLINT_SCALE_FACTOR=1 等を付ける。
+    compression: "xz",
 
     profile: "baremetal",
 
