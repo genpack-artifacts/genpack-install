@@ -1,0 +1,24 @@
+[Unit]
+Description=genpack installer (GUI)
+# getty@tty1 をどかして tty1 の VT を占有する
+Conflicts=getty@tty1.service
+After=getty@tty1.service systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=root
+# root なら builtin で seatd/logind 無しに DRM/入力を直接開ける
+Environment=LIBSEAT_BACKEND=builtin
+Environment=SLINT_BACKEND=linuxkms
+# ディスプレイ認識完了まで待ってから起動（接続前クラッシュ防止）
+ExecStart=/usr/bin/genpack-install-gui --wait-for-display
+# VT を取得してクリア（getty のテキストが残らないように）
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

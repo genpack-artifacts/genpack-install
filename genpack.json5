@@ -1,0 +1,71 @@
+{
+    // genpack-install-gui (Slint + backend-linuxkms) を「生KMS」で動かすインストーラ
+    // アーティファクト。GUI バイナリは files/build.d/genpack-install-gui.sh で GitHub から
+    // ソース取得して release ビルドし /usr/bin へ導入する（ビルドツールは buildtime_packages）。
+    //
+    // --- 実行方法（ブート後、コンソールから）---
+    //   root でログインし:
+    //     LIBSEAT_BACKEND=builtin SLINT_BACKEND=linuxkms genpack-install-gui
+    //   builtin バックエンドは root なら seatd/logind なしで DRM/入力を直接開ける（最短）。
+    //   非 root で試す場合は seatd 経由（seatd.service を有効化済み）:
+    //     LIBSEAT_BACKEND=seatd  SLINT_BACKEND=linuxkms genpack-install-gui
+    //   画面サイズが極端なら SLINT_SCALE_FACTOR=1 等を付ける。
+
+    profile: "baremetal",
+
+    packages: [
+        // --- Slint KMS バイナリの実行時共有ライブラリ（ldd で確認済み）---
+        "x11-libs/libdrm",       // libdrm.so.2       KMS/DRM 描画
+        "media-libs/mesa",       // libgbm.so.1 + EGL/GLES  GBM バッファ + FemtoVG レンダラ
+        "dev-libs/libinput",     // libinput.so.10    キーボード/マウス/タッチ
+        "media-libs/fontconfig", // libfontconfig.so.1 フォント解決
+        "sys-auth/seatd",        // libseat.so.1 + seatd   DRMマスター/入力の権限取得
+        "x11-libs/libxkbcommon", // libxkbcommon.so.0  キーマップ変換(libinput→xkb)
+        // --- 日本語表示（無いと豆腐になる）---
+        "media-fonts/noto-cjk",
+        // --- ボタン装飾の絵文字（🔄ℹ️🖥️等。CJKフォントはカバー外）---
+        "media-fonts/noto-emoji",
+
+        // --- 実インストール処理(RealBackend::install)まわり ---
+        // これ一つで以下がまとまって入る:
+        //   - 生成済みブートローダーバイナリ(bootx64.efi, boot.img/core.img)を
+        //     /usr/lib/genpack-install 等に配置。install 処理がここを探索する
+        //   - grub-bios-setup をアーティファクトへ copyup するパッケージスクリプト
+        //   - RDEPEND: sys-block/parted, sys-fs/dosfstools, sys-fs/btrfs-progs,
+        //     sys-fs/mtools (parted / mkfs.vfat / mkfs.btrfs / mtools が推移的に入る)
+        "genpack/genpack-install",
+        // grub 本体は上記の DEPEND(build-time)のみで runtime には残らないため明示。
+        // 実運用で grub-install 等を手動で叩く場面に備えて一式を確保しておく。
+        "sys-boot/grub",
+
+        // WiFi
+        "genpack/wireless",
+    ],
+
+    // files/build.d/genpack-install-gui.sh で GUI をソースビルドするためのツール。
+    // buildtime_packages は Lower に入るが最終イメージからは除外される。
+    buildtime_packages: [
+        "dev-lang/rust-bin", // cargo / rustc（プリビルド）
+        "dev-vcs/git",       // GitHub から clone
+        "virtual/pkgconfig", // libseat/libinput 等の -sys crate が pkg-config で探索
+    ],
+
+    use: {
+        // GBM と EGL/GLES を有効化（Slint linuxkms の FemtoVG レンダラが要求）。
+        // VIDEO_CARDS: intel は現行 gallium ドライバ（iris/crocus）で
+        // Bay Trail / Cherry Trail 世代の Atom 内蔵GPUをカバーする。
+        "media-libs/mesa": "-X gbm egl gles2 VIDEO_CARDS: intel",
+        // builtin: root 実行時に libseat がデバイスを直接オープン（seatd/logind 不要）
+        // server:  seatd デーモン（非root検証用の経路）
+        "sys-auth/seatd": "builtin server",
+        "x11-libs/libxkbcommon": "-X -wayland", // KMS用途はコアlibのみで十分
+    },
+
+    license: {
+        "sys-kernel/linux-firmware": "linux-fw-redistributable",
+    },
+
+    // seatd: 非rootでも seatd 経由で動かせるように常駐（root+builtin なら無くても可）。
+    // genpack-install-gui: multi-user.target で自動起動（tty1・--wait-for-display）。
+    services: ["seatd", "genpack-install-gui"],
+}
