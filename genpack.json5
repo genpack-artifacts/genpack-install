@@ -67,6 +67,8 @@
     },
 
     // seatd: 非rootでも seatd 経由で動かせるように常駐（root+builtin なら無くても可）。
-    // genpack-install-gui: multi-user.target で自動起動（tty1・--wait-for-display）。
+    // genpack-install-gui: graphical.target で自動起動（tty1・--wait-for-display）。
+    //   ユニットが WantedBy=graphical.target なので、GRUB の Text mode エントリ
+    //   (systemd.unit=multi-user.target) では起動しない。
     services: ["seatd", "genpack-install-gui"],
 }
